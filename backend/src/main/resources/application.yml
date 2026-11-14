@@ -1,14 +1,44 @@
 server:
   port: ${APP_PORT:8080}
+  servlet:
+    session:
+      timeout: 2h
+      cookie:
+        http-only: true
+        same-site: lax
 
 spring:
   application:
     name: shop-backend
+  config:
+    # 本地开发自动读取仓库根目录 .env（缺失时忽略，不影响部署环境注入）
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:shop}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DB_USER:shop_app}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 10000
+  jpa:
+    # 表结构由 db/migration 脚本管理，应用不建表、不改表
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    show-sql: false
   jackson:
     default-property-inclusion: non_null
     time-zone: Asia/Shanghai
     serialization:
       write-dates-as-timestamps: false
+
+app:
+  admin:
+    username: ${ADMIN_USERNAME:admin}
+    email: ${ADMIN_EMAIL:admin@example.com}
+    password: ${ADMIN_PASSWORD:admin123456}
 
 logging:
   level:
