@@ -71,6 +71,28 @@ curl --noproxy '*' http://127.0.0.1:8080/api/ping
 学号：待填写
 姓名：待填写
 
+## 数据库初始化
+
+本机已安装 MySQL 8.0（服务名 `MySQL80`），客户端不在 PATH，用绝对路径：
+
+```bash
+MYSQL="C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe"
+
+# 1. 建库 + 应用账号（先把 init_database.sql 里的密码改成你自己的强密码）
+"$MYSQL" -u root -p < db/init_database.sql
+
+# 2. 建表
+"$MYSQL" -u root -p shop < db/migration/V1__init_schema.sql
+
+# 3. 演示数据（幂等，可重复执行）
+"$MYSQL" -u root -p shop < db/migration/V2__seed_products.sql
+
+# 4. 核对：应有 7 张表、14 件商品
+"$MYSQL" -u root -p shop -e "show tables; select count(*) from products;"
+```
+
+应用连接用 `shop_app` 账号（只授本库 DML 权限），凭据写入本地 `.env`，不入库。
+
 ## 源码文件说明
 
 待编码开始后补齐。
