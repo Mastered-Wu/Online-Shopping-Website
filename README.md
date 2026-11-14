@@ -4,7 +4,15 @@
 
 ## 项目状态
 
-**阶段 0（项目初始化）进行中** —— 当前仅有需求与规划文档，尚未开始编码。
+**阶段 0（项目初始化）进行中**
+
+- [x] 需求、规划、排期、约束四份文档
+- [x] 仓库初始化（`.gitignore` / `.gitattributes`）
+- [x] 本地工具链（JDK 17 / Maven 3.9.16）
+- [x] 后端骨架：统一响应体、全局异常、`/api/ping`
+- [x] 前端骨架：Vite + Vue3 + TS、axios 封装、连通性页面
+- [ ] 数据库 schema 与种子数据（待 MySQL）
+- [ ] 首次部署（待定平台）
 
 ## 文档
 
@@ -23,20 +31,40 @@
 - 数据库：MySQL 8
 - 邮件：SMTP
 
+## 本地环境
+
+本机工具链装在独立目录，**未加入系统 PATH**，需用绝对路径调用（详见 `docs/project-plan.md` §14）：
+
+| 工具 | 路径 |
+|---|---|
+| JDK 17 | `C:\Users\27415\.workbuddy\binaries\jdk17\jdk-17.0.21+9` |
+| Maven | `C:\Users\27415\.workbuddy\binaries\maven\apache-maven-3.9.16\bin\mvn` |
+| Maven 镜像配置 | `C:\Users\27415\.workbuddy\binaries\maven\settings-aliyun.xml`（阿里云源，仓库缓存 `...\binaries\m2repo`） |
+| Node / npm | 已在系统 PATH（Node 22 / npm 10） |
+
 ## 快速开始
 
-> 待阶段 1 完成后补齐。届时需要：JDK 17、Maven、Node 20+、MySQL 8。
-
 ```bash
-# 1. 配置环境变量
-cp .env.example .env
+# 1. 后端（另开一个终端）
+cd backend
+JAVA_HOME="C:/Users/27415/.workbuddy/binaries/jdk17/jdk-17.0.21+9" \
+  "C:/Users/27415/.workbuddy/binaries/maven/apache-maven-3.9.16/bin/mvn" \
+  -B -s "C:/Users/27415/.workbuddy/binaries/maven/settings-aliyun.xml" clean package -DskipTests
+"C:/Users/27415/.workbuddy/binaries/jdk17/jdk-17.0.21+9/bin/java" \
+  -jar target/shop-backend-0.0.1-SNAPSHOT.jar --server.port=8080
 
-# 2. 初始化数据库
-#    按 db/migration 下脚本顺序执行
+# 2. 前端（另开一个终端）
+cd frontend
+npm install
+npm run dev        # http://127.0.0.1:5173，/api 已代理到 8080
 
-# 3. 启动后端
-# 4. 启动前端
+# 3. 验证
+curl --noproxy '*' http://127.0.0.1:8080/api/ping
 ```
+
+**端口注意**：本机环境预设了 `SERVER_PORT`，它等价于 Spring 的 `server.port`，优先级高于 `application.yml`，会导致端口被改成非预期值。因此统一用 `--server.port=` 显式指定；项目配置里的自定义变量名是 `APP_PORT`。
+
+数据库与邮件配置见 `.env.example`（复制为 `.env` 后填写，`.env` 不入库）。
 
 ## 提交信息
 
