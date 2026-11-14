@@ -44,7 +44,15 @@ http.interceptors.response.use(
 
 export async function get<T>(url: string): Promise<T> {
   const response = await http.get<ApiEnvelope<T>>(url)
-  const envelope = response.data
+  return unwrap(response.data)
+}
+
+export async function post<T>(url: string, body?: unknown): Promise<T> {
+  const response = await http.post<ApiEnvelope<T>>(url, body)
+  return unwrap(response.data)
+}
+
+function unwrap<T>(envelope: ApiEnvelope<T>): T {
   if (envelope.code !== 0) {
     throw new ApiError(envelope.code, envelope.message)
   }
