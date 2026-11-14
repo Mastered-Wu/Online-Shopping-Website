@@ -1,0 +1,16 @@
+server:
+  port: ${APP_PORT:8080}
+
+spring:
+  application:
+    name: shop-backend
+  jackson:
+    default-property-inclusion: non_null
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+
+logging:
+  level:
+    root: INFO
+    com.example.shop: DEBUG
