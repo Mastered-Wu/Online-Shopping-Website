@@ -47,3 +47,6 @@ backup/
 
 # ---- 工作区工具数据 ----
 .workbuddy/
+
+# ---- 部署打包产物 ----
+deploy/out/

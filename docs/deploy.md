@@ -1,0 +1,168 @@
+# 部署手册（T0.6）
+
+> 课程说明对部署平台**没有指定具体服务商**，原文为「可以申请部署在阿里云、AWS 或其它云服务商」。
+> 但附带 4 条硬性条件：报告注明地址 + 给出测试账户和口令 + 提交日起 3 个月内校园网可访问 + 站点不得与他人雷同。
+> 所以选型只受这 4 条约束，不受厂商约束。
+
+本文按「单机同域」方案写：一台云服务器上跑 Nginx + Spring Boot + MySQL，前端静态资源与 `/api` 同域。
+
+**为什么必须同域**：后端用 Session-Cookie 认证（`JSESSIONID`），前端 `src/api/http.ts` 没有开 `withCredentials`，后端也没有 CORS 配置。前后端分域（如 Vercel + 独立 API 域名）会导致登录态失效，需要额外改代码，课程场景没必要。
+
+---
+
+## 1. 选型建议
+
+| 项 | 建议值 | 理由 |
+|---|---|---|
+| 厂商 | 阿里云 / 腾讯云 学生机或轻量应用服务器 | 国内节点校园网可达性最稳；AWS 国内直连较差 |
+| 规格 | 2 核 2G，系统盘 40G+ | Spring Boot 512m 堆 + MySQL 够用 |
+| 系统 | Ubuntu 22.04 LTS | 本文命令按此写；Alibaba Cloud Linux 需把 `apt` 换 `dnf` |
+| 时长 | **买 6 个月** | 课程要求提交后 3 个月可用，留一倍余量避免到期翻车 |
+| 访问方式 | `http://公网IP/`，不买域名 | 免备案；报告里写 IP 地址即可 |
+| 预算 | 约 60~150 元/6 个月 | 学生优惠档 |
+
+**不要用**：免费 PaaS（Railway/Render/Vercel）——会休眠、额度会断，3 个月可用性不可控，风险直接对应「未完成实验」。
+
+---
+
+## 2. 服务器初始化
+
+### 2.1 安全组 / 防火墙
+
+控制台安全组入方向放行：
+
+- `22/tcp` —— 只对**自己当前 IP** 开放
+- `80/tcp` —— 对 `0.0.0.0/0` 开放（课程要求公网可访问）
+
+系统内防火墙（Ubuntu 默认 ufw 未启用，若启用需 `ufw allow 80/tcp`）。
+
+### 2.2 安装运行环境
+
+```bash
+sudo apt update
+sudo apt install -y openjdk-17-jre-headless nginx mysql-server
+java -version        # 需为 17.x
+systemctl status mysql
+```
+
+### 2.3 建库与应用账号
+
+把 `db/init_database.sql` 里的 `CHANGE_ME_STRONG_PASSWORD` 换成强密码（**这份改过的文件不要提交回仓库**），然后在服务器上执行：
+
+```bash
+# 上传三个 SQL 到服务器后
+sudo mysql < init_database.sql
+sudo mysql shop < V1__init_schema.sql
+sudo mysql shop < V2__seed_products.sql
+
+# 核对：7 张表、14 件商品
+sudo mysql shop -e "show tables; select count(*) from products;"
+```
+
+---
+
+## 3. 部署后端
+
+```bash
+# 1) 建运行账号与目录（不用 root 跑应用，AGENTS.md §2.1）
+sudo useradd -r -s /usr/sbin/nologin shop
+sudo mkdir -p /opt/shop/logs
+sudo chown -R shop:shop /opt/shop
+
+# 2) 上传 jar（本地执行，见 deploy/build-local.sh 末尾提示）
+#    scp deploy/out/shop-backend.jar USER@HOST:/opt/shop/
+
+# 3) 写配置（权限 600，绝不出现在仓库里）
+sudo nano /opt/shop/.env
+```
+
+`/opt/shop/.env` 内容（键名与仓库 `.env.example` 一致）：
+
+```properties
+APP_PORT=8080
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_NAME=shop
+DB_USER=shop_app
+DB_PASSWORD=服务器上那个强密码
+MAIL_HOST=smtp.qq.com
+MAIL_PORT=465
+MAIL_USERNAME=你的QQ邮箱@qq.com
+MAIL_PASSWORD=QQ邮箱授权码
+MAIL_FROM=你的QQ邮箱@qq.com
+MAIL_SSL_ENABLED=true
+ADMIN_USERNAME=admin
+ADMIN_EMAIL=你的QQ邮箱@qq.com
+ADMIN_PASSWORD=换一个强口令，报告里要写这个账号
+```
+
+```bash
+sudo chown shop:shop /opt/shop/.env
+sudo chmod 600 /opt/shop/.env
+
+# 4) 装 systemd 单元并启动
+sudo cp deploy/shop-backend.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now shop-backend
+sudo systemctl status shop-backend --no-pager
+
+# 5) 本机自检（必须 --noproxy，否则走本机代理会 502）
+curl -s --noproxy '*' http://127.0.0.1:8080/api/ping
+```
+
+---
+
+## 4. 部署前端 + Nginx
+
+```bash
+# 上传并解包前端产物
+sudo tar -xzf frontend-dist.tar.gz -C /opt/shop
+sudo mv /opt/shop/dist /opt/shop/frontend
+sudo chown -R shop:shop /opt/shop/frontend
+
+# 站点配置
+sudo cp deploy/nginx-site.conf /etc/nginx/sites-available/shop
+sudo ln -sf /etc/nginx/sites-available/shop /etc/nginx/sites-enabled/shop
+sudo rm -f /etc/nginx/sites-enabled/default     # 避免 default_server 冲突
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+---
+
+## 5. 验收清单（必须逐条打勾）
+
+| # | 检查项 | 期望 |
+|---|---|---|
+| 1 | `http://公网IP/` 无痕窗口打开 | 页面正常渲染，无 404 静态资源 |
+| 2 | 刷新任意路由（如 `/login`） | 不出现 404（`try_files` 生效） |
+| 3 | 注册 → 登录 → 刷新 | 登录态保持（同域 Cookie 生效） |
+| 4 | 手机 4G 打开同一地址 | 可访问（证明不是只在本机通） |
+| 5 | 校园网 WiFi 打开 | 可访问（课程硬性要求） |
+| 6 | `/api/ping` 直连公网 | 返回统一结构 `{code:0,...}` |
+| 7 | 服务器重启后 | `systemctl status shop-backend` 为 active（enable 生效） |
+| 8 | `git status` | 无 `.env`、无 `deploy/out/` |
+
+> 第 4、5 条就是 `build-plan.md` 里 T5.4 的双通道测试，现在先做一遍，S5 再复测。
+
+---
+
+## 6. 已知坑
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 启动报端口绑定失败 | 服务器环境变量里有 `SERVER_PORT` | 项目已改用 `APP_PORT`，且 systemd 里用 EnvironmentFile 注入，不受影响 |
+| 前端页面空白、`/api` 404 | Nginx 没配 `/api/` 反代，或 jar 没起 | `curl --noproxy '*' 127.0.0.1:8080/api/ping` 先定位 |
+| 登录成功但刷新掉登录 | 前后端不同域；或 Nginx 没透传 Cookie 到 `/api` | 本方案同域，正常不会有；检查是否误配 `proxy_pass` 到外网地址 |
+| 重启服务后所有人都要重新登录 | Session 存在内存，单实例重启即失效 | 课程场景可接受；报告里说明即可，不引入 Redis（R-17） |
+| `Access denied for user 'shop_app'` | `shop_app@'%'` 授权缺失或密码不一致 | 重跑 `init_database.sql`，核对 `.env` 密码 |
+| 中文乱码 | 库/表/连接字符集不统一 | `init_database.sql` 已设 utf8mb4；JDBC URL 已带 `characterEncoding=utf8` |
+| 时区差 8 小时 | 默认 UTC | systemd 已加 `-Duser.timezone=Asia/Shanghai` |
+
+---
+
+## 7. 部署完成后要回填的地方
+
+1. `README.md`：部署地址、测试账号（顾客 + 管理员）、仓库地址、学号姓名。
+2. `docs/report-assets/S1/`：部署成功截图（首页、登录后、`/api/ping`、手机 4G 访问）。
+3. `docs/report-draft.md`：3~5 行「做了什么 / 怎么验证 / 截图名 / 对应 FR」。
+4. `project-plan.md` §13 的 **D-03 部署平台**：从「阻塞」改为「已定」，写明厂商、规格、到期时间。

@@ -4,15 +4,17 @@
 
 ## 项目状态
 
-**阶段 0（项目初始化）进行中**
+**S1 收尾中：阶段 0 与阶段 1 已完成，缺首次部署**
 
 - [x] 需求、规划、排期、约束四份文档
 - [x] 仓库初始化（`.gitignore` / `.gitattributes`）
 - [x] 本地工具链（JDK 17 / Maven 3.9.16）
 - [x] 后端骨架：统一响应体、全局异常、`/api/ping`
 - [x] 前端骨架：Vite + Vue3 + TS、axios 封装、连通性页面
-- [ ] 数据库 schema 与种子数据（待 MySQL）
-- [ ] 首次部署（待定平台）
+- [x] 数据库 schema 与种子数据（7 张表、14 件商品）
+- [x] 认证与权限 FR-01：注册/登录/注销、角色拦截、登录页与路由守卫
+- [ ] 首次部署（部署方案与产物已备，待云服务器）→ [`docs/deploy.md`](docs/deploy.md)
+- [ ] SMTP 冒烟测试（待 QQ 邮箱授权码）
 
 ## 文档
 
@@ -23,6 +25,7 @@
 | [`docs/project-plan.md`](docs/project-plan.md) | 架构与阶段划分、数据模型、API 方向、测试策略 |
 | [`docs/build-plan.md`](docs/build-plan.md) | 建设排期：周次、WBS、检查点、削减顺序 |
 | [`docs/AGENTS.md`](docs/AGENTS.md) | 执行约束：硬约束、契约、工作流、DoD、提交规范 |
+| [`docs/deploy.md`](docs/deploy.md) | 部署手册：选型、服务器初始化、Nginx/Systemd 配置、验收清单 |
 
 ## 技术栈
 
@@ -65,6 +68,14 @@ curl --noproxy '*' http://127.0.0.1:8080/api/ping
 **端口注意**：本机环境预设了 `SERVER_PORT`，它等价于 Spring 的 `server.port`，优先级高于 `application.yml`，会导致端口被改成非预期值。因此统一用 `--server.port=` 显式指定；项目配置里的自定义变量名是 `APP_PORT`。
 
 数据库与邮件配置见 `.env.example`（复制为 `.env` 后填写，`.env` 不入库）。
+
+## 打包与部署
+
+```bash
+bash deploy/build-local.sh    # 产出 deploy/out/shop-backend.jar 与 frontend-dist.tar.gz
+```
+
+部署步骤见 [`docs/deploy.md`](docs/deploy.md)：单机同域方案（Nginx + Spring Boot + MySQL），前端静态资源与 `/api` 同域，Session-Cookie 认证才能生效。配置模板在 `deploy/`。
 
 ## 提交信息
 

@@ -1,0 +1,31 @@
+# systemd 单元：后端 Spring Boot
+#
+# 用法见 docs/deploy.md：
+#   sudo cp deploy/shop-backend.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now shop-backend
+#
+# 配置全部通过 EnvironmentFile 注入（AGENTS.md R-06），配置文件不入库。
+
+[Unit]
+Description=Shop Backend (Spring Boot)
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=shop
+WorkingDirectory=/opt/shop
+
+# /opt/shop/.env 由运维手工创建，权限 600，内容参照仓库根目录 .env.example
+EnvironmentFile=/opt/shop/.env
+
+ExecStart=/usr/bin/java -Xms256m -Xmx512m -Duser.timezone=Asia/Shanghai -jar /opt/shop/shop-backend.jar
+
+# 启动失败自动重启；崩溃后 5 秒重试，最多 10 次/分钟
+Restart=always
+RestartSec=5
+
+StandardOutput=append:/opt/shop/logs/app.log
+StandardError=append:/opt/shop/logs/error.log
+
+[Install]
+WantedBy=multi-user.target
