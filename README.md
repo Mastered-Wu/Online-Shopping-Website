@@ -25,7 +25,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| [`docs/ex.html`](docs/ex.html) | 课程原始实验说明（只读基线） |
+| [`docs/ex.html`](docs/ex.html) | 课程原始实验说明 |
 | [`docs/requirements-analysis.md`](docs/requirements-analysis.md) | 需求分析：角色、FR-01~09、验收约束、范围边界 |
 | [`docs/project-plan.md`](docs/project-plan.md) | 架构与阶段划分、数据模型、API 方向、测试策略 |
 | [`docs/build-plan.md`](docs/build-plan.md) | 建设排期：周次、WBS、检查点、削减顺序 |
@@ -86,8 +86,8 @@ bash deploy/build-local.sh    # 产出 deploy/out/shop-backend.jar 与 frontend-
 ## 仓库与提交信息
 
 - 代码仓库：<https://github.com/Mastered-Wu/Online-Shopping-Website>（公开可访问）
-- 学号：待填写
-- 姓名：待填写
+- 学号：202430452705
+- 姓名：陆政
 
 ## 数据库初始化
 
