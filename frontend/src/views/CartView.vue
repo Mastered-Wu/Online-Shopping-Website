@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { fetchCart, removeCartItem, updateCartQuantity, type CartItem, type CartView } from '../api/cart'
+import { createOrder } from '../api/orders'
+
+const router = useRouter()
 
 const phase = ref<'loading' | 'ok' | 'empty' | 'error'>('loading')
 const error = ref('')
@@ -8,6 +12,7 @@ const cart = ref<CartView | null>(null)
 const drafts = ref<Record<number, number>>({})
 const busyId = ref<number | null>(null)
 const notice = ref('')
+const checkingOut = ref(false)
 
 async function load() {
   phase.value = 'loading'
@@ -57,6 +62,29 @@ async function remove(item: CartItem) {
     notice.value = e instanceof Error ? e.message : '移除失败'
   } finally {
     busyId.value = null
+  }
+}
+
+/** 只结算可购买项；下架/缺货项留在车里，避免整单被拒。 */
+async function checkout() {
+  if (!cart.value) {
+    return
+  }
+  notice.value = ''
+  const itemIds = cart.value.items.filter((item) => item.purchasable).map((item) => item.id)
+  if (itemIds.length === 0) {
+    notice.value = '没有可结算的商品，请先处理已下架或库存不足的项'
+    return
+  }
+
+  checkingOut.value = true
+  try {
+    const order = await createOrder(itemIds)
+    router.push({ name: 'order-detail', params: { id: order.id } })
+  } catch (e) {
+    notice.value = e instanceof Error ? e.message : '下单失败'
+  } finally {
+    checkingOut.value = false
   }
 }
 
@@ -123,7 +151,14 @@ onMounted(load)
         </p>
         <p class="total">合计：<strong>¥ {{ cart.totalAmount.toFixed(2) }}</strong></p>
         <p class="hint">金额仅供预览，下单时以服务端重新核对的价格与库存为准。</p>
-        <button type="button" class="btn primary" disabled>去结算（阶段 3 开放）</button>
+        <button
+          type="button"
+          class="btn primary"
+          :disabled="checkingOut || cart.purchasableCount === 0"
+          @click="checkout"
+        >
+          {{ checkingOut ? '正在下单…' : `去结算（${cart.purchasableCount} 项）` }}
+        </button>
       </section>
     </template>
   </main>

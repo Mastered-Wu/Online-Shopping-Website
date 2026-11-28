@@ -4,7 +4,7 @@
 
 ## 项目状态
 
-**阶段 2 已完成（商品目录 + 购物车），S1 的首次部署仍待云服务器**
+**阶段 3 已完成（下单事务 + 模拟付款 + 我的订单），S1 的首次部署仍待云服务器**
 
 - [x] 需求、规划、排期、约束四份文档
 - [x] 仓库初始化（`.gitignore` / `.gitattributes`）
@@ -15,7 +15,9 @@
 - [x] 认证与权限 FR-01：注册/登录/注销、角色拦截、登录页与路由守卫
 - [x] 商品目录 FR-02：公开列表（分页 / 前缀查询 / 仅上架）、详情、管理端 CRUD 与上下架
 - [x] 购物车 FR-03：增删改、数量与库存校验、下架商品拒加购、小计与总价展示
-- [ ] 下单与付款 FR-04/05（阶段 3）
+- [x] 下单与付款 FR-04/05：下单事务（建单 + 明细快照 + 扣库存）、并发不超卖、模拟付款、取消回补库存
+- [x] 我的订单 FR-05：列表（状态筛选/分页）、详情、越权访问一律 404
+- [ ] 管理端订单与发货、销售统计 FR-06/08/09（阶段 4）
 - [ ] 首次部署（部署方案与产物已备，待云服务器）→ [`docs/deploy.md`](docs/deploy.md)
 - [ ] SMTP 冒烟测试（待 QQ 邮箱授权码）
 
@@ -112,10 +114,11 @@ MYSQL="C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe"
 
 ```
 backend/src/main/java/com/example/shop/
-├── controller/     REST 入口：Ping / Auth / Product（公开）/ AdminProduct（管理员）/ Cart
-├── service/        业务规则：AuthService、ProductService、CartService
-├── repository/     Spring Data JPA 仓储
-├── domain/         实体与枚举：User、Product、CartItem、Role、ProductStatus…
+├── controller/     REST 入口：Ping / Auth / Product（公开）/ AdminProduct（管理员）/ Cart / Order
+├── service/        业务规则：AuthService、ProductService、CartService、OrderService（下单事务）
+├── repository/     Spring Data JPA 仓储（含原子扣库存 deductStock）
+├── domain/         实体与枚举：User、Product、CartItem、Order、OrderItem、OrderStatus…
+│                   OrderStateMachine —— 全项目唯一的订单状态流转判定点
 ├── dto/            对外视图与入参（record），不含内部字段
 ├── security/       会话常量、SessionUser
 ├── web/            AuthInterceptor（默认拒绝 + /api/admin 校角色）
@@ -124,9 +127,9 @@ backend/src/main/java/com/example/shop/
 └── bootstrap/      AdminInitializer（启动时幂等创建管理员）
 
 frontend/src/
-├── api/            http.ts（axios 信封拆解）、auth.ts、products.ts、cart.ts
-├── views/          ProductList / ProductDetail / Cart / AdminProducts / Login / Register
-├── router/         路由与守卫（商品列表公开，购物车需登录，管理端需 ADMIN）
+├── api/            http.ts（axios 信封拆解）、auth.ts、products.ts、cart.ts、orders.ts
+├── views/          ProductList / ProductDetail / Cart / Orders / OrderDetail / AdminProducts / Login / Register
+├── router/         路由与守卫（商品列表公开，购物车/订单需登录，管理端需 ADMIN）
 ├── stores/         auth.ts（登录态）
 └── style.css       全局样式令牌与商品网格/表格
 ```

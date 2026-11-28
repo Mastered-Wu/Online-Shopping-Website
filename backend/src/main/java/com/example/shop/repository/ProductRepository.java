@@ -5,6 +5,7 @@ import com.example.shop.domain.ProductStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,4 +26,17 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
      */
     @Query(value = "select count(*) from order_items where product_id = :productId", nativeQuery = true)
     long countOrderItemRefs(@Param("productId") Long productId);
+
+    /**
+     * 原子扣减库存：条件里带 stock >= quantity，返回受影响行数。
+     * 返回 0 表示库存不足，调用方必须抛 409，绝不允许把库存扣成负数（T3.2 防超卖）。
+     */
+    @Modifying
+    @Query("update Product p set p.stock = p.stock - :quantity where p.id = :id and p.stock >= :quantity")
+    int deductStock(@Param("id") Long id, @Param("quantity") int quantity);
+
+    /** 取消订单时回补库存（D-04）。 */
+    @Modifying
+    @Query("update Product p set p.stock = p.stock + :quantity where p.id = :id")
+    int restoreStock(@Param("id") Long id, @Param("quantity") int quantity);
 }

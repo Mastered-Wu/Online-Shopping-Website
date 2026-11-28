@@ -21,6 +21,7 @@ async function handleLogout() {
       <RouterLink to="/products">商品</RouterLink>
       <template v-if="user">
         <RouterLink to="/cart">购物车</RouterLink>
+        <RouterLink to="/orders">我的订单</RouterLink>
         <RouterLink v-if="user.role === 'ADMIN'" to="/admin/products">商品管理</RouterLink>
         <span class="who">{{ user.username }}（{{ user.role === 'ADMIN' ? '管理员' : '顾客' }}）</span>
         <button type="button" class="btn small" @click="handleLogout">退出登录</button>

@@ -14,6 +14,13 @@ const router = createRouter({
       component: () => import('../views/ProductDetailView.vue'),
     },
     { path: '/cart', name: 'cart', component: () => import('../views/CartView.vue'), meta: { requiresAuth: true } },
+    { path: '/orders', name: 'orders', component: () => import('../views/OrdersView.vue'), meta: { requiresAuth: true } },
+    {
+      path: '/orders/:id',
+      name: 'order-detail',
+      component: () => import('../views/OrderDetailView.vue'),
+      meta: { requiresAuth: true },
+    },
     {
       path: '/admin/products',
       name: 'admin-products',
