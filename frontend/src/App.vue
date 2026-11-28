@@ -10,19 +10,20 @@ const user = computed(() => auth.user.value)
 
 async function handleLogout() {
   await auth.logout()
-  router.push({ name: 'login' })
+  router.push({ name: 'products' })
 }
 </script>
 
 <template>
   <header class="topbar">
-    <span class="brand">在线购物网站</span>
+    <RouterLink to="/products" class="brand">在线购物网站</RouterLink>
     <nav class="nav">
+      <RouterLink to="/products">商品</RouterLink>
       <template v-if="user">
-        <RouterLink to="/">首页</RouterLink>
-        <RouterLink v-if="user.role === 'ADMIN'" to="/admin">管理端</RouterLink>
+        <RouterLink to="/cart">购物车</RouterLink>
+        <RouterLink v-if="user.role === 'ADMIN'" to="/admin/products">商品管理</RouterLink>
         <span class="who">{{ user.username }}（{{ user.role === 'ADMIN' ? '管理员' : '顾客' }}）</span>
-        <button type="button" class="btn" @click="handleLogout">退出登录</button>
+        <button type="button" class="btn small" @click="handleLogout">退出登录</button>
       </template>
       <template v-else>
         <RouterLink to="/login">登录</RouterLink>

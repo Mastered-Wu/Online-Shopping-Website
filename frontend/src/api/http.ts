@@ -52,6 +52,21 @@ export async function post<T>(url: string, body?: unknown): Promise<T> {
   return unwrap(response.data)
 }
 
+export async function put<T>(url: string, body?: unknown): Promise<T> {
+  const response = await http.put<ApiEnvelope<T>>(url, body)
+  return unwrap(response.data)
+}
+
+export async function patch<T>(url: string, body?: unknown): Promise<T> {
+  const response = await http.patch<ApiEnvelope<T>>(url, body)
+  return unwrap(response.data)
+}
+
+export async function del<T>(url: string): Promise<T> {
+  const response = await http.delete<ApiEnvelope<T>>(url)
+  return unwrap(response.data)
+}
+
 function unwrap<T>(envelope: ApiEnvelope<T>): T {
   if (envelope.code !== 0) {
     throw new ApiError(envelope.code, envelope.message)

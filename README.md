@@ -4,7 +4,7 @@
 
 ## 项目状态
 
-**S1 收尾中：阶段 0 与阶段 1 已完成，缺首次部署**
+**阶段 2 已完成（商品目录 + 购物车），S1 的首次部署仍待云服务器**
 
 - [x] 需求、规划、排期、约束四份文档
 - [x] 仓库初始化（`.gitignore` / `.gitattributes`）
@@ -13,6 +13,9 @@
 - [x] 前端骨架：Vite + Vue3 + TS、axios 封装、连通性页面
 - [x] 数据库 schema 与种子数据（7 张表、14 件商品）
 - [x] 认证与权限 FR-01：注册/登录/注销、角色拦截、登录页与路由守卫
+- [x] 商品目录 FR-02：公开列表（分页 / 前缀查询 / 仅上架）、详情、管理端 CRUD 与上下架
+- [x] 购物车 FR-03：增删改、数量与库存校验、下架商品拒加购、小计与总价展示
+- [ ] 下单与付款 FR-04/05（阶段 3）
 - [ ] 首次部署（部署方案与产物已备，待云服务器）→ [`docs/deploy.md`](docs/deploy.md)
 - [ ] SMTP 冒烟测试（待 QQ 邮箱授权码）
 
@@ -26,6 +29,7 @@
 | [`docs/build-plan.md`](docs/build-plan.md) | 建设排期：周次、WBS、检查点、削减顺序 |
 | [`docs/AGENTS.md`](docs/AGENTS.md) | 执行约束：硬约束、契约、工作流、DoD、提交规范 |
 | [`docs/deploy.md`](docs/deploy.md) | 部署手册：选型、服务器初始化、Nginx/Systemd 配置、验收清单 |
+| [`docs/api.md`](docs/api.md) | 接口契约：路径、字段、错误码、分页口径、权限边界 |
 
 ## 技术栈
 
@@ -106,4 +110,23 @@ MYSQL="C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe"
 
 ## 源码文件说明
 
-待编码开始后补齐。
+```
+backend/src/main/java/com/example/shop/
+├── controller/     REST 入口：Ping / Auth / Product（公开）/ AdminProduct（管理员）/ Cart
+├── service/        业务规则：AuthService、ProductService、CartService
+├── repository/     Spring Data JPA 仓储
+├── domain/         实体与枚举：User、Product、CartItem、Role、ProductStatus…
+├── dto/            对外视图与入参（record），不含内部字段
+├── security/       会话常量、SessionUser
+├── web/            AuthInterceptor（默认拒绝 + /api/admin 校角色）
+├── common/         ApiResponse 统一响应、PageView 分页、BusinessException、GlobalExceptionHandler
+├── config/         WebMvcConfig（拦截器注册）、CryptoConfig（BCrypt）
+└── bootstrap/      AdminInitializer（启动时幂等创建管理员）
+
+frontend/src/
+├── api/            http.ts（axios 信封拆解）、auth.ts、products.ts、cart.ts
+├── views/          ProductList / ProductDetail / Cart / AdminProducts / Login / Register
+├── router/         路由与守卫（商品列表公开，购物车需登录，管理端需 ADMIN）
+├── stores/         auth.ts（登录态）
+└── style.css       全局样式令牌与商品网格/表格
+```

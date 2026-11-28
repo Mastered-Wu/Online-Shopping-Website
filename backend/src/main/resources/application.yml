@@ -33,6 +33,9 @@ spring:
     time-zone: Asia/Shanghai
     serialization:
       write-dates-as-timestamps: false
+    deserialization:
+      # 关闭「浮点数静默转整数」：quantity: 1.5 必须报 400，不能被截断成 1（AGENTS.md §7）
+      accept-float-as-int: false
 
 app:
   admin:

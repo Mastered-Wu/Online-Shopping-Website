@@ -1,11 +1,25 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuth } from '../stores/auth'
-import HomeView from '../views/HomeView.vue'
+import ProductListView from '../views/ProductListView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', name: 'home', component: HomeView, meta: { requiresAuth: true } },
+    // 商品列表对未登录用户公开（FR-02）
+    { path: '/', redirect: '/products' },
+    { path: '/products', name: 'products', component: ProductListView },
+    {
+      path: '/products/:id',
+      name: 'product-detail',
+      component: () => import('../views/ProductDetailView.vue'),
+    },
+    { path: '/cart', name: 'cart', component: () => import('../views/CartView.vue'), meta: { requiresAuth: true } },
+    {
+      path: '/admin/products',
+      name: 'admin-products',
+      component: () => import('../views/AdminProductsView.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
     {
       path: '/login',
       name: 'login',
@@ -18,33 +32,24 @@ const router = createRouter({
       component: () => import('../views/RegisterView.vue'),
       meta: { guestOnly: true },
     },
-    {
-      path: '/admin',
-      name: 'admin',
-      component: () => import('../views/AdminView.vue'),
-      meta: { requiresAuth: true, requiresAdmin: true },
-    },
-    { path: '/:pathMatch(.*)*', redirect: '/' },
+    { path: '/:pathMatch(.*)*', redirect: '/products' },
   ],
 })
 
 router.beforeEach(async (to) => {
   const auth = useAuth()
+  // 首帧加载登录态，用于顶部导航与后续判定；结果会缓存，不会每次导航都请求
+  const current = await auth.loadMe()
 
-  if (to.meta.requiresAuth || to.meta.requiresAdmin) {
-    const current = await auth.loadMe()
-    if (!current) {
-      return { name: 'login', query: { redirect: to.fullPath } }
-    }
-    if (to.meta.requiresAdmin && current.role !== 'ADMIN') {
-      return { name: 'home' }
-    }
+  if ((to.meta.requiresAuth || to.meta.requiresAdmin) && !current) {
+    return { name: 'login', query: { redirect: to.fullPath } }
   }
-
-  if (to.meta.guestOnly && auth.user.value) {
-    return { name: 'home' }
+  if (to.meta.requiresAdmin && current?.role !== 'ADMIN') {
+    return { name: 'products' }
   }
-
+  if (to.meta.guestOnly && current) {
+    return { name: 'products' }
+  }
   return true
 })
 
