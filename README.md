@@ -83,10 +83,11 @@ bash deploy/build-local.sh    # 产出 deploy/out/shop-backend.jar 与 frontend-
 
 部署步骤见 [`docs/deploy.md`](docs/deploy.md)：单机同域方案（Nginx + Spring Boot + MySQL），前端静态资源与 `/api` 同域，Session-Cookie 认证才能生效。配置模板在 `deploy/`。
 
-## 提交信息
+## 仓库与提交信息
 
-学号：待填写
-姓名：待填写
+- 代码仓库：<https://github.com/Mastered-Wu/Online-Shopping-Website>（公开可访问）
+- 学号：待填写
+- 姓名：待填写
 
 ## 数据库初始化
 
