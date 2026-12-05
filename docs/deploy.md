@@ -157,6 +157,18 @@ sudo nginx -t && sudo systemctl reload nginx
 | `Access denied for user 'shop_app'` | `shop_app@'%'` 授权缺失或密码不一致 | 重跑 `init_database.sql`，核对 `.env` 密码 |
 | 中文乱码 | 库/表/连接字符集不统一 | `init_database.sql` 已设 utf8mb4；JDBC URL 已带 `characterEncoding=utf8` |
 | 时区差 8 小时 | 默认 UTC | systemd 已加 `-Duser.timezone=Asia/Shanghai` |
+| 发货后邮件状态一直是「未发送」 | 异步线程还没跑完，或 SMTP 未配置 | 管理端详情点「刷新通知状态」；未配置时会在 `notification_logs` 留 FAILED + 原因 |
+
+### 6.1 邮件功能怎么自测（没有真实 SMTP 也能验）
+
+FR-06 要求「发货后发送邮件并可查结果」，两条分支都能独立验证：
+
+| 分支 | 做法 | 期望 |
+|---|---|---|
+| FAILED | **什么都不配**（保持 `.env` 里 `smtp.example.com` 占位），直接发货 | `notification_logs` 出现 `FAILED`，错误为 `UnknownHostException`，管理端可见 |
+| SENT | 起一个本地 SMTP 收件箱（任意 25/2525 端口），启动时用参数覆盖：`--spring.mail.host=127.0.0.1 --spring.mail.port=2525 --spring.mail.properties.mail.smtp.ssl.enable=false --spring.mail.properties.mail.smtp.auth=false` | `notification_logs` 出现 `SENT`，收件箱收到含订单号与明细的中文邮件 |
+
+两条分支在开发阶段都已实测通过。真实上线仍需把 `MAIL_*` 换成可用的 SMTP 凭据（QQ 邮箱：`smtp.qq.com` / 465 / 授权码）。
 
 ---
 
