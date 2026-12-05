@@ -4,7 +4,7 @@
 
 ## 项目状态
 
-**阶段 3 已完成（下单事务 + 模拟付款 + 我的订单），S1 的首次部署仍待云服务器**
+**阶段 4 已完成（管理端订单、发货邮件、销售统计），首次部署仍待云服务器**
 
 - [x] 需求、规划、排期、约束四份文档
 - [x] 仓库初始化（`.gitignore` / `.gitattributes`）
@@ -17,9 +17,11 @@
 - [x] 购物车 FR-03：增删改、数量与库存校验、下架商品拒加购、小计与总价展示
 - [x] 下单与付款 FR-04/05：下单事务（建单 + 明细快照 + 扣库存）、并发不超卖、模拟付款、取消回补库存
 - [x] 我的订单 FR-05：列表（状态筛选/分页）、详情、越权访问一律 404
-- [ ] 管理端订单与发货、销售统计 FR-06/08/09（阶段 4）
+- [x] 管理端订单 FR-08：全部订单列表/详情、发货（仅已付款可发）
+- [x] 发货邮件 FR-06：事务提交后异步发送，成功/失败均落 `notification_logs`，失败原因管理端可见
+- [x] 销售统计 FR-09：订单数/销售额/销量 + 按商品汇总，按 `paid_at` 区间统计
+- [ ] 真实邮件发送验证（当前 SMTP 为占位配置，只验证到 FAILED 分支；待 QQ 邮箱授权码）
 - [ ] 首次部署（部署方案与产物已备，待云服务器）→ [`docs/deploy.md`](docs/deploy.md)
-- [ ] SMTP 冒烟测试（待 QQ 邮箱授权码）
 
 ## 文档
 
@@ -115,22 +117,24 @@ MYSQL="C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe"
 
 ```
 backend/src/main/java/com/example/shop/
-├── controller/     REST 入口：Ping / Auth / Product（公开）/ AdminProduct（管理员）/ Cart / Order
-├── service/        业务规则：AuthService、ProductService、CartService、OrderService（下单事务）
+├── controller/     REST 入口：Ping / Auth / Product / AdminProduct / Cart / Order / AdminOrder / Stats
+├── service/        AuthService、ProductService、CartService、OrderService（下单事务）、
+│                   AdminOrderService（发货）、NotificationService（异步邮件）、StatsService（统计）
 ├── repository/     Spring Data JPA 仓储（含原子扣库存 deductStock）
-├── domain/         实体与枚举：User、Product、CartItem、Order、OrderItem、OrderStatus…
+├── domain/         实体与枚举：User、Product、CartItem、Order、OrderItem、OrderStatus、NotificationLog…
 │                   OrderStateMachine —— 全项目唯一的订单状态流转判定点
 ├── dto/            对外视图与入参（record），不含内部字段
 ├── security/       会话常量、SessionUser
 ├── web/            AuthInterceptor（默认拒绝 + /api/admin 校角色）
 ├── common/         ApiResponse 统一响应、PageView 分页、BusinessException、GlobalExceptionHandler
-├── config/         WebMvcConfig（拦截器注册）、CryptoConfig（BCrypt）
+├── config/         WebMvcConfig（拦截器）、CryptoConfig（BCrypt）、AsyncConfig（邮件线程池）
 └── bootstrap/      AdminInitializer（启动时幂等创建管理员）
 
 frontend/src/
-├── api/            http.ts（axios 信封拆解）、auth.ts、products.ts、cart.ts、orders.ts
-├── views/          ProductList / ProductDetail / Cart / Orders / OrderDetail / AdminProducts / Login / Register
-├── router/         路由与守卫（商品列表公开，购物车/订单需登录，管理端需 ADMIN）
+├── api/            http.ts、auth.ts、products.ts、cart.ts、orders.ts、admin.ts（管理端订单与统计）
+├── views/          ProductList / ProductDetail / Cart / Orders / OrderDetail /
+│                   AdminProducts / AdminOrders / AdminOrderDetail / AdminStats / Login / Register
+├── router/         路由与守卫（商品列表公开，购物车/订单需登录，/admin/** 需 ADMIN）
 ├── stores/         auth.ts（登录态）
 └── style.css       全局样式令牌与商品网格/表格
 ```

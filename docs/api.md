@@ -296,19 +296,93 @@
 
 ---
 
-## 7. 尚未实现（后续阶段）
+## 7. 管理端订单（需 ADMIN）
 
-| 阶段 | 接口 |
+顾客调用一律 **403**。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/admin/orders?status=&page=&size=` | 全部订单，`status` 可空，含顾客信息与通知记录 |
+| GET | `/api/admin/orders/{id}` | 订单详情（含下单快照与通知历史） |
+| POST | `/api/admin/orders/{id}/ship` | 发货 |
+
+### 7.1 列表与详情
+
+`AdminOrderView` 在顾客视图基础上增加：
+
+| 字段 | 说明 |
 |---|---|
-| S4 | 管理端订单列表/详情、发货（`PAID → SHIPPED`）、销售统计 |
+| `customerUsername` / `customerEmail` | 下单顾客 |
+| `shippable` | 是否可发货（仅 `PAID` 为 true），由后端状态机推导 |
+| `notifications` | 通知记录，时间倒序，`[0]` 为最新一次发送结果 |
 
-发货接口会复用同一状态机，届时以本文新增小节为准。
+### 7.2 发货
+
+- 只有 **`PAID`（已付款/待处理）** 可发货；其他状态一律 **409**（含重复发货）。
+- 发货成功：`status → SHIPPED`，写 `shippedAt`。
+- **邮件在事务提交后异步发送**，不阻塞发货响应（`R-15`）。
+- 发送结果写入 `notification_logs`：成功 `SENT`，失败 `FAILED` + `errorMessage`（`R-14`）。
+  因此发货接口返回时 `notifications` 可能为空，前端需稍后刷新（页面会在 2 秒后自动刷新一次）。
+
+### 7.3 通知记录
+
+```json
+{
+  "id": 1, "type": "SHIPMENT", "status": "FAILED", "statusText": "发送失败",
+  "toEmail": "buyer@example.com",
+  "errorMessage": "UnknownHostException: smtp.example.com",
+  "createdAt": "2026-12-05T15:10:17"
+}
+```
+
+- `errorMessage` 为异常根因，最长 500 字符，管理端必须可见（失败可发现）。
+- 首版**不做手动重发**；失败后由运维修正 SMTP 配置再触发（详见 `docs/deploy.md`）。
 
 ---
 
-## 8. 变更记录
+## 8. 销售统计（需 ADMIN）
+
+`GET /api/admin/stats?from=2026-12-01&to=2026-12-05`
+
+| 参数 | 说明 |
+|---|---|
+| `from` | 起始日期（含），`yyyy-MM-dd`，缺省为本月 1 日 |
+| `to` | 结束日期（含），缺省为今天；`from > to` → 400 |
+
+**口径（D-05，不得随意改）**：`orders.paid_at` 落在 `[from, to]` 内，且
+`status ∈ {PAID, SHIPPED, COMPLETED}`；**不含**待付款与已取消。
+
+```json
+{
+  "code": 0, "message": "ok",
+  "data": {
+    "from": "2026-12-01", "to": "2026-12-05",
+    "orderCount": 1, "totalAmount": 158.00, "itemQuantity": 2,
+    "rows": [
+      { "productId": 7, "productName": "真空保温杯 500ml",
+        "quantity": 2, "amount": 158.00, "orderCount": 1 }
+    ]
+  }
+}
+```
+
+- `orderCount` 用 `COUNT(DISTINCT o.id)`，避免多明细订单被重复计数。
+- `totalAmount = SUM(order_items.subtotal)`，与订单金额口径一致。
+- 空区间返回 `orderCount = 0`、`rows = []`，不报错。
+- 与订单列表对账时必须使用同一时间字段（`paid_at`）与同一状态集合。
+
+---
+
+## 9. 尚未实现
+
+功能层面已无缺口；剩余为交付动作：首次部署（`docs/deploy.md`）、报告与截图。
+
+---
+
+## 10. 变更记录
 
 | 日期 | 变更 |
 |---|---|
 | 2026-11-28 | 初版：认证、商品、购物车、管理端商品（阶段 1–2 已实现部分） |
 | 2026-11-28 | 新增 §6 订单：下单、模拟付款、取消、我的订单；状态机与并发扣库存口径 |
+| 2026-12-05 | 新增 §7 管理端订单（发货、通知记录）、§8 销售统计（口径与对账要求） |
