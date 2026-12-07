@@ -93,7 +93,8 @@ MAIL_FROM=你的QQ邮箱@qq.com
 MAIL_SSL_ENABLED=true
 ADMIN_USERNAME=admin
 ADMIN_EMAIL=你的QQ邮箱@qq.com
-ADMIN_PASSWORD=换一个强口令，报告里要写这个账号
+# 必须与实验报告封面「测试账号口令」写的一致，且要在**首次启动前**确定
+ADMIN_PASSWORD=Admin@2026
 ```
 
 ```bash
@@ -108,6 +109,44 @@ sudo systemctl status shop-backend --no-pager
 
 # 5) 本机自检（必须 --noproxy，否则走本机代理会 502）
 curl -s --noproxy '*' http://127.0.0.1:8080/api/ping
+```
+
+### 3.6 创建报告承诺的测试账号
+
+实验报告封面写了两个测试账号，**必须与站点实际账号一致**，否则验收时登不进去。两件事：
+
+**（1）管理员**由应用在首次启动时按 `.env` 里的 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 自动创建（`AdminInitializer`，幂等：账号已存在就直接跳过，**不会**改口令）。所以：
+
+- 口令要在**第一次 `systemctl start` 之前**就写进 `.env`。
+- 如果已经用旧口令启动过，先确认该账号没有被订单引用，再删除后重启让应用重建：
+
+```bash
+sudo mysql -e "select count(*) from shop.orders where user_id=(select id from shop.users where username='admin');"
+# 结果为 0 才能删
+sudo mysql -e "delete from shop.users where username='admin' and role='ADMIN';"
+sudo systemctl restart shop-backend && sleep 5
+sudo grep -c "已创建管理员账号" /var/log/shop/backend.log   # 或 journalctl -u shop-backend
+```
+
+**（2）顾客账号**直接在服务器本机调注册接口创建（不用先开浏览器）：
+
+```bash
+curl -s --noproxy '*' -H 'Content-Type: application/json' \
+  -d '{"username":"customer01","email":"customer01@example.com","password":"Customer@2026"}' \
+  http://127.0.0.1:8080/api/auth/register
+# 期望 {"code":0,...}；若返回 409 说明账号已存在
+```
+
+**（3）核对两个账号都能登录**（口令与报告封面完全一致才算过）：
+
+```bash
+curl -s --noproxy '*' -c /tmp/a.txt -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"Admin@2026"}' \
+  http://127.0.0.1:8080/api/auth/login
+curl -s --noproxy '*' -c /tmp/c.txt -H 'Content-Type: application/json' \
+  -d '{"username":"customer01","password":"Customer@2026"}' \
+  http://127.0.0.1:8080/api/auth/login
+# 两个都应返回 {"code":0,...,"role":"ADMIN"} / {"code":0,...,"role":"CUSTOMER"}
 ```
 
 ---
@@ -141,6 +180,11 @@ sudo nginx -t && sudo systemctl reload nginx
 | 6 | `/api/ping` 直连公网 | 返回统一结构 `{code:0,...}` |
 | 7 | 服务器重启后 | `systemctl status shop-backend` 为 active（enable 生效） |
 | 8 | `git status` | 无 `.env`、无 `deploy/out/` |
+| 9 | 用报告封面的**顾客**账号登录并下单 | 能登录、能加购下单（证明账号真实存在且口令一致） |
+| 10 | 用报告封面的**管理员**账号登录 | 顶部出现「商品管理 / 订单管理 / 销售统计」，能发货 |
+
+> 第 9、10 条是「报告与站点自洽」的检查：报告封面写的账号口令，必须在站点上真的能登进去。
+> 这两条不过，等于报告里的测试账号是编的，验收直接判不合格。
 
 > 第 4、5 条就是 `build-plan.md` 里 T5.4 的双通道测试，现在先做一遍，S5 再复测。
 
@@ -157,6 +201,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | `Access denied for user 'shop_app'` | `shop_app@'%'` 授权缺失或密码不一致 | 重跑 `init_database.sql`，核对 `.env` 密码 |
 | 中文乱码 | 库/表/连接字符集不统一 | `init_database.sql` 已设 utf8mb4；JDBC URL 已带 `characterEncoding=utf8` |
 | 时区差 8 小时 | 默认 UTC | systemd 已加 `-Duser.timezone=Asia/Shanghai` |
+| 报告里的账号登不进去 | 管理员口令在首次启动后才改（`AdminInitializer` 幂等跳过，不覆盖已存在账号）；或顾客账号根本没注册 | 按 §3.6 检查：改 `.env` 后删掉 admin 重建，或补调注册接口，再按验收清单第 9、10 条复测 |
 | 发货后邮件状态一直是「未发送」 | 异步线程还没跑完，或 SMTP 未配置 | 管理端详情点「刷新通知状态」；未配置时会在 `notification_logs` 留 FAILED + 原因 |
 
 ### 6.1 邮件功能怎么自测（没有真实 SMTP 也能验）
