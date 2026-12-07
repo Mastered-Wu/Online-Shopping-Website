@@ -27,7 +27,12 @@ cd "C:/Users/27415/Desktop/网络应用架构及设计大作业"
 bash deploy/build-local.sh
 ```
 
+这个脚本在本地做四件事：清空 `deploy/out/` → `mvn clean package`（跳过测试）并复制成 `shop-backend.jar` → `npm run build` 产出 `frontend/dist` → 打成 `frontend-dist.tar.gz`。
+依赖本机已有的 JDK 17、Maven、Node（脚本里用 `~/.workbuddy/binaries/` 下的绝对路径，未加进 PATH）。
+
 产物：`deploy/out/shop-backend.jar`、`deploy/out/frontend-dist.tar.gz`。
+
+失败排查：`mvn` 报错看 `backend/` 的编译信息（多半是代码问题）；`npm run build` 报错看是否为 `vue-tsc` 类型错误。
 
 **2）上传**
 
