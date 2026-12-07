@@ -64,6 +64,12 @@ sudo mysql shop -e "show tables; select count(*) from products;"
 ## 3. 部署后端
 
 ```bash
+# 0) 2G 小内存必做：加 2G swap，避免 MySQL + JVM 触发 OOM Killer
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -h
+
 # 1) 建运行账号与目录（不用 root 跑应用，AGENTS.md §2.1）
 sudo useradd -r -s /usr/sbin/nologin shop
 sudo mkdir -p /opt/shop/logs
@@ -79,7 +85,7 @@ sudo nano /opt/shop/.env
 `/opt/shop/.env` 内容（键名与仓库 `.env.example` 一致）：
 
 ```properties
-APP_PORT=8080
+APP_PORT=8081
 DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_NAME=shop
@@ -108,7 +114,7 @@ sudo systemctl enable --now shop-backend
 sudo systemctl status shop-backend --no-pager
 
 # 5) 本机自检（必须 --noproxy，否则走本机代理会 502）
-curl -s --noproxy '*' http://127.0.0.1:8080/api/ping
+curl -s --noproxy '*' http://127.0.0.1:8081/api/ping
 ```
 
 ### 3.6 创建报告承诺的测试账号
@@ -133,7 +139,7 @@ sudo grep -c "已创建管理员账号" /var/log/shop/backend.log   # 或 journa
 ```bash
 curl -s --noproxy '*' -H 'Content-Type: application/json' \
   -d '{"username":"customer01","email":"customer01@example.com","password":"Customer@2026"}' \
-  http://127.0.0.1:8080/api/auth/register
+  http://127.0.0.1:8081/api/auth/register
 # 期望 {"code":0,...}；若返回 409 说明账号已存在
 ```
 
@@ -142,16 +148,21 @@ curl -s --noproxy '*' -H 'Content-Type: application/json' \
 ```bash
 curl -s --noproxy '*' -c /tmp/a.txt -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"Admin@2026"}' \
-  http://127.0.0.1:8080/api/auth/login
+  http://127.0.0.1:8081/api/auth/login
 curl -s --noproxy '*' -c /tmp/c.txt -H 'Content-Type: application/json' \
   -d '{"username":"customer01","password":"Customer@2026"}' \
-  http://127.0.0.1:8080/api/auth/login
+  http://127.0.0.1:8081/api/auth/login
 # 两个都应返回 {"code":0,...,"role":"ADMIN"} / {"code":0,...,"role":"CUSTOMER"}
 ```
 
 ---
 
 ## 4. 部署前端 + Nginx
+
+> **端口方案（2026-12-07 定）**：Nginx 监听 **8080**，后端监听 `127.0.0.1:8081`。
+> 原因：大陆机房 80/443 对公网提供服务需要 ICP 备案（2~4 周），改用 8080 可免备案，
+> 直接 `http://公网IP:8080` 访问；后端 8081 只在本机回环，不对外暴露。
+> 仓库里的 `deploy/nginx-site.conf` 已按此写好，安全组只放行 22 与 8080。
 
 ```bash
 # 上传并解包前端产物
@@ -195,7 +206,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | 启动报端口绑定失败 | 服务器环境变量里有 `SERVER_PORT` | 项目已改用 `APP_PORT`，且 systemd 里用 EnvironmentFile 注入，不受影响 |
-| 前端页面空白、`/api` 404 | Nginx 没配 `/api/` 反代，或 jar 没起 | `curl --noproxy '*' 127.0.0.1:8080/api/ping` 先定位 |
+| 前端页面空白、`/api` 404 | Nginx 没配 `/api/` 反代，或 jar 没起 | `curl --noproxy '*' 127.0.0.1:8081/api/ping` 先定位 |
 | 登录成功但刷新掉登录 | 前后端不同域；或 Nginx 没透传 Cookie 到 `/api` | 本方案同域，正常不会有；检查是否误配 `proxy_pass` 到外网地址 |
 | 重启服务后所有人都要重新登录 | Session 存在内存，单实例重启即失效 | 课程场景可接受；报告里说明即可，不引入 Redis（R-17） |
 | `Access denied for user 'shop_app'` | `shop_app@'%'` 授权缺失或密码不一致 | 重跑 `init_database.sql`，核对 `.env` 密码 |
