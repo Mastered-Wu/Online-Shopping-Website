@@ -5,6 +5,7 @@ import com.example.shop.common.PageView;
 import com.example.shop.dto.ProductSaveRequest;
 import com.example.shop.dto.ProductStatusRequest;
 import com.example.shop.dto.ProductView;
+import com.example.shop.dto.RestockRequest;
 import com.example.shop.service.ProductService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -59,6 +60,13 @@ public class AdminProductController {
     public ApiResponse<ProductView> changeStatus(@PathVariable Long id,
                                                  @Valid @RequestBody ProductStatusRequest request) {
         return ApiResponse.ok(productService.changeStatus(id, request.status()));
+    }
+
+    /** 补货：body {"quantity":10}，在现有库存上累加。 */
+    @PostMapping("/{id}/restock")
+    public ApiResponse<ProductView> restock(@PathVariable Long id,
+                                            @Valid @RequestBody RestockRequest request) {
+        return ApiResponse.ok(productService.restock(id, request.quantity()));
     }
 
     @DeleteMapping("/{id}")

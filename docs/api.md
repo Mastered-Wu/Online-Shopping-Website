@@ -178,6 +178,7 @@
 | POST | `/api/admin/products` | 新增，成功 **201** |
 | PUT | `/api/admin/products/{id}` | 全量修改 |
 | PATCH | `/api/admin/products/{id}/status` | 上下架，body `{"status":"OFF_SHELF"}` |
+| POST | `/api/admin/products/{id}/restock` | 补货，body `{"quantity":10}`，在现有库存上累加（1~100000 的整数；越界 400） |
 | DELETE | `/api/admin/products/{id}` | 删除，成功 200 |
 
 ### 5.1 新增/修改入参

@@ -39,4 +39,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Modifying
     @Query("update Product p set p.stock = p.stock + :quantity where p.id = :id")
     int restoreStock(@Param("id") Long id, @Param("quantity") int quantity);
+
+    /**
+     * 管理员补货：原子累加，不做读-改-写，避免与并发下单互相覆盖。
+     * clearAutomatically=true 让持久化上下文里的旧库存失效，随后重新查询拿到最新值。
+     */
+    @Modifying(clearAutomatically = true)
+    @Query("update Product p set p.stock = p.stock + :quantity where p.id = :id")
+    int addStock(@Param("id") Long id, @Param("quantity") int quantity);
 }

@@ -5,6 +5,7 @@ import {
   createProduct,
   deleteProduct,
   fetchAdminProducts,
+  restockProduct,
   updateProduct,
   type Product,
   type ProductSavePayload,
@@ -157,6 +158,29 @@ async function toggleStatus(product: Product) {
   }
 }
 
+async function restock(product: Product) {
+  notice.value = ''
+  const raw = window.prompt(`为「${product.name}」补货，在现有库存 ${product.stock} 上增加多少件？`, '10')
+  if (raw === null) {
+    return
+  }
+  const quantity = Number(raw.trim())
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    notice.value = '补货数量必须是正整数'
+    return
+  }
+  busyId.value = product.id
+  try {
+    const updated = await restockProduct(product.id, quantity)
+    notice.value = `已补货：${product.name}，当前库存 ${updated.stock}`
+    await load()
+  } catch (e) {
+    notice.value = e instanceof Error ? e.message : '补货失败'
+  } finally {
+    busyId.value = null
+  }
+}
+
 async function remove(product: Product) {
   notice.value = ''
   if (!window.confirm(`确定删除商品「${product.name}」？已有订单引用的商品只能下架。`)) {
@@ -268,6 +292,14 @@ onMounted(load)
             </td>
             <td class="ops">
               <button type="button" class="btn small" @click="openEdit(product)">编辑</button>
+              <button
+                type="button"
+                class="btn small"
+                :disabled="busyId === product.id"
+                @click="restock(product)"
+              >
+                补货
+              </button>
               <button
                 type="button"
                 class="btn small"

@@ -61,6 +61,11 @@ export function changeProductStatus(id: number, status: ProductStatus) {
   return patch<Product>(`/admin/products/${id}/status`, { status })
 }
 
+/** 补货：在现有库存上累加（管理员） */
+export function restockProduct(id: number, quantity: number) {
+  return post<Product>(`/admin/products/${id}/restock`, { quantity })
+}
+
 export function deleteProduct(id: number) {
   return del<void>(`/admin/products/${id}`)
 }

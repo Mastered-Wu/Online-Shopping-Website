@@ -21,6 +21,8 @@ public class ProductService {
 
     private static final int DEFAULT_SIZE = 10;
     private static final int MAX_SIZE = 50;
+    /** 库存上限，与单次补货上限一样只为防溢出。 */
+    private static final int MAX_STOCK = 1_000_000;
 
     private final ProductRepository products;
     private final CartItemRepository carts;
@@ -93,6 +95,20 @@ public class ProductService {
         Product product = require(id);
         product.setStatus(parseStatus(status));
         return ProductView.of(products.save(product));
+    }
+
+    /**
+     * 管理员补货：在现有库存上累加，不对历史订单或价格产生任何影响。
+     * 入库数量由服务端校验上限，避免把 INT 列写溢出。
+     */
+    @Transactional
+    public ProductView restock(Long id, int quantity) {
+        Product product = require(id);
+        if ((long) product.getStock() + quantity > MAX_STOCK) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "补货后库存不能超过 " + MAX_STOCK);
+        }
+        products.addStock(id, quantity);
+        return ProductView.of(require(id));
     }
 
     /**
