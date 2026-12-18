@@ -66,15 +66,28 @@ router.beforeEach(async (to) => {
   // 首帧加载登录态，用于顶部导航与后续判定；结果会缓存，不会每次导航都请求
   const current = await auth.loadMe()
 
-  if ((to.meta.requiresAuth || to.meta.requiresAdmin) && !current) {
-    return { name: 'login', query: { redirect: to.fullPath } }
+  if (!current) {
+    if (to.meta.requiresAuth || to.meta.requiresAdmin) {
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
+    return true
   }
-  if (to.meta.requiresAdmin && current?.role !== 'ADMIN') {
+
+  // 已登录访问登录/注册页：按角色送回各自首页
+  if (to.meta.guestOnly) {
+    return { name: current.role === 'ADMIN' ? 'admin-products' : 'products' }
+  }
+
+  // 管理员只保留后台功能（商品管理 / 统计）；访问顾客侧页面一律导回后台
+  if (current.role === 'ADMIN' && !to.meta.requiresAdmin) {
+    return { name: 'admin-products' }
+  }
+
+  // 顾客不得进入 /admin/**
+  if (to.meta.requiresAdmin && current.role !== 'ADMIN') {
     return { name: 'products' }
   }
-  if (to.meta.guestOnly && current) {
-    return { name: 'products' }
-  }
+
   return true
 })
 

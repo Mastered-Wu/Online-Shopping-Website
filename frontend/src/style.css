@@ -723,3 +723,181 @@ a:hover {
   background: #fafaf8;
   line-height: 1.6;
 }
+
+/* ---------- 管理端界面优化（2026-12-18） ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.nav a {
+  padding: 2px 0;
+}
+
+.nav a.router-link-active {
+  color: var(--accent);
+  font-weight: 600;
+  border-bottom: 2px solid var(--accent);
+}
+
+.page-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.filters-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filters.panel {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.admin-table .product-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 170px;
+}
+
+.cell-thumb {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f2f2ef;
+  border: 1px solid var(--line);
+}
+
+.cell-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.product-name-cell {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.stock-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.stock-num.out {
+  color: #a32d2d;
+}
+
+.stock-num.low {
+  color: #855314;
+}
+
+.badge.danger-badge {
+  background: #fcebeb;
+  border-color: #f7c1c1;
+  color: #a32d2d;
+}
+
+/* 补货弹窗 */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 20, 18, 0.45);
+}
+
+.modal {
+  width: min(440px, 100%);
+  padding: 22px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.22);
+}
+
+.modal h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.modal-sub {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.restock-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.restock-row input {
+  width: 92px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+  border: 1px solid #cfcfc9;
+  border-radius: 8px;
+  background: #fff;
+}
+
+/* 统计页 */
+.quick-range {
+  display: flex;
+  gap: 6px;
+  margin-right: 6px;
+}
+
+.stat-card.highlight {
+  border-color: #c9dcf3;
+  background: #f6faff;
+}
+
+.stat-foot {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.bar-track {
+  width: 100%;
+  min-width: 120px;
+  height: 8px;
+  border-radius: 999px;
+  background: #f0f0ec;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5b9bd5, #185fa5);
+}

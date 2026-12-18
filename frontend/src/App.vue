@@ -7,25 +7,36 @@ const auth = useAuth()
 const router = useRouter()
 
 const user = computed(() => auth.user.value)
+const isAdmin = computed(() => user.value?.role === 'ADMIN')
+/** 管理员进后台，顾客/游客进商品页 */
+const home = computed(() => (isAdmin.value ? '/admin/products' : '/products'))
 
 async function handleLogout() {
   await auth.logout()
-  router.push({ name: 'products' })
+  router.push({ name: 'login' })
 }
 </script>
 
 <template>
   <header class="topbar">
-    <RouterLink to="/products" class="brand">在线购物网站</RouterLink>
+    <RouterLink :to="home" class="brand">在线购物网站</RouterLink>
     <nav class="nav">
-      <RouterLink to="/products">商品</RouterLink>
+      <!-- 管理员：只有后台两个入口 -->
+      <template v-if="isAdmin">
+        <RouterLink to="/admin/products" class="nav-strong">商品管理</RouterLink>
+        <RouterLink to="/admin/stats" class="nav-strong">销售统计</RouterLink>
+      </template>
+      <!-- 顾客 / 未登录：顾客侧功能 -->
+      <template v-else>
+        <RouterLink to="/products">商品</RouterLink>
+        <template v-if="user">
+          <RouterLink to="/cart">购物车</RouterLink>
+          <RouterLink to="/orders">我的订单</RouterLink>
+        </template>
+      </template>
+
       <template v-if="user">
-        <RouterLink to="/cart">购物车</RouterLink>
-        <RouterLink to="/orders">我的订单</RouterLink>
-        <RouterLink v-if="user.role === 'ADMIN'" to="/admin/products">商品管理</RouterLink>
-        <RouterLink v-if="user.role === 'ADMIN'" to="/admin/orders">订单管理</RouterLink>
-        <RouterLink v-if="user.role === 'ADMIN'" to="/admin/stats">销售统计</RouterLink>
-        <span class="who">{{ user.username }}（{{ user.role === 'ADMIN' ? '管理员' : '顾客' }}）</span>
+        <span class="who">{{ user.username }}（{{ isAdmin ? '管理员' : '顾客' }}）</span>
         <button type="button" class="btn small" @click="handleLogout">退出登录</button>
       </template>
       <template v-else>

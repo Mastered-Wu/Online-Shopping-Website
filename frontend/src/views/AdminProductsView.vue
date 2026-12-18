@@ -38,7 +38,19 @@ const form = reactive({
   status: 'ON_SALE' as ProductStatus,
 })
 
+// 补货弹窗
+const restockTarget = ref<Product | null>(null)
+const restockQty = ref<number | null>(10)
+const restockError = ref('')
+const restocking = ref(false)
+
 const totalPages = computed(() => Math.max(Math.ceil(total.value / PAGE_SIZE), 1))
+/** 本页缺货与低库存数量（仅作提示，数据来自当前页） */
+const pageHint = computed(() => {
+  const out = items.value.filter((p) => p.stock === 0).length
+  const low = items.value.filter((p) => p.stock > 0 && p.stock < 20).length
+  return { out, low }
+})
 
 async function load() {
   phase.value = 'loading'
@@ -158,26 +170,54 @@ async function toggleStatus(product: Product) {
   }
 }
 
-async function restock(product: Product) {
+// ---------- 补货弹窗 ----------
+
+function openRestock(product: Product) {
   notice.value = ''
-  const raw = window.prompt(`为「${product.name}」补货，在现有库存 ${product.stock} 上增加多少件？`, '10')
-  if (raw === null) {
+  restockError.value = ''
+  restockQty.value = 10
+  restockTarget.value = product
+}
+
+function closeRestock() {
+  if (restocking.value) {
     return
   }
-  const quantity = Number(raw.trim())
-  if (!Number.isInteger(quantity) || quantity < 1) {
-    notice.value = '补货数量必须是正整数'
+  restockTarget.value = null
+  restockError.value = ''
+}
+
+function bumpRestock(step: number) {
+  const base = Number(restockQty.value) || 0
+  restockQty.value = Math.min(100000, Math.max(1, base + step))
+}
+
+async function submitRestock() {
+  const target = restockTarget.value
+  if (!target) {
     return
   }
-  busyId.value = product.id
+  const qty = Number(restockQty.value)
+  if (!Number.isInteger(qty) || qty < 1) {
+    restockError.value = '补货数量必须是正整数'
+    return
+  }
+  if (qty > 100000) {
+    restockError.value = '单次补货不能超过 100000'
+    return
+  }
+
+  restockError.value = ''
+  restocking.value = true
   try {
-    const updated = await restockProduct(product.id, quantity)
-    notice.value = `已补货：${product.name}，当前库存 ${updated.stock}`
+    const updated = await restockProduct(target.id, qty)
+    notice.value = `已补货：${target.name} +${qty}，当前库存 ${updated.stock}`
+    restockTarget.value = null
     await load()
   } catch (e) {
-    notice.value = e instanceof Error ? e.message : '补货失败'
+    restockError.value = e instanceof Error ? e.message : '补货失败'
   } finally {
-    busyId.value = null
+    restocking.value = false
   }
 }
 
@@ -204,20 +244,26 @@ onMounted(load)
 <template>
   <main class="page wide">
     <div class="toolbar">
-      <h2 class="title">商品管理</h2>
-      <button type="button" class="btn primary" @click="openCreate">新增商品</button>
+      <div>
+        <h2 class="title">商品管理</h2>
+        <p class="page-sub">共 {{ total }} 件商品 · 本页缺货 {{ pageHint.out }} 件、低库存 {{ pageHint.low }} 件</p>
+      </div>
+      <div class="filters-inline">
+        <RouterLink to="/admin/stats" class="btn">看销售统计</RouterLink>
+        <button type="button" class="btn primary" @click="openCreate">新增商品</button>
+      </div>
     </div>
 
     <p v-if="notice" class="alert ok">{{ notice }}</p>
 
-    <div class="filters">
-      <input v-model.trim="keyword" type="text" placeholder="按名称前缀查询" @keyup.enter="search" />
+    <div class="filters panel">
+      <input v-model.trim="keyword" type="text" placeholder="按名称前缀查询，如「机械」" @keyup.enter="search" />
       <select v-model="statusFilter">
         <option value="">全部状态</option>
         <option value="ON_SALE">在售</option>
         <option value="OFF_SHELF">已下架</option>
       </select>
-      <button type="button" class="btn" @click="search">查询</button>
+      <button type="button" class="btn primary" @click="search">查询</button>
       <button type="button" class="btn" @click="resetFilters">重置</button>
     </div>
 
@@ -268,11 +314,11 @@ onMounted(load)
     <p v-else-if="phase === 'empty'" class="empty">没有符合条件的商品。</p>
 
     <template v-else-if="phase === 'ok'">
-      <table class="table">
+      <table class="table admin-table">
         <thead>
           <tr>
             <th>ID</th>
-            <th>名称</th>
+            <th>商品</th>
             <th class="num">价格</th>
             <th class="num">库存</th>
             <th>状态</th>
@@ -281,25 +327,34 @@ onMounted(load)
         </thead>
         <tbody>
           <tr v-for="product in items" :key="product.id">
-            <td>{{ product.id }}</td>
-            <td>{{ product.name }}</td>
+            <td class="mono">{{ product.id }}</td>
+            <td>
+              <div class="product-cell">
+                <div class="cell-thumb">
+                  <img v-if="product.imageUrl" :src="product.imageUrl" :alt="product.name" loading="lazy" />
+                </div>
+                <div>
+                  <div class="product-name-cell">{{ product.name }}</div>
+                  <div class="muted-text">商品 #{{ product.id }} · {{ product.status === 'ON_SALE' ? '在售' : '已下架' }}</div>
+                </div>
+              </div>
+            </td>
             <td class="num">¥ {{ product.price.toFixed(2) }}</td>
-            <td class="num">{{ product.stock }}</td>
+            <td class="num">
+              <span class="stock-num" :class="{ out: product.stock === 0, low: product.stock > 0 && product.stock < 20 }">
+                {{ product.stock }}
+              </span>
+              <span v-if="product.stock === 0" class="badge danger-badge">缺货</span>
+              <span v-else-if="product.stock < 20" class="badge warn">偏低</span>
+            </td>
             <td>
               <span class="badge" :class="product.status === 'ON_SALE' ? 'ok' : 'muted'">
                 {{ product.status === 'ON_SALE' ? '在售' : '已下架' }}
               </span>
             </td>
             <td class="ops">
+              <button type="button" class="btn small primary" @click="openRestock(product)">补货</button>
               <button type="button" class="btn small" @click="openEdit(product)">编辑</button>
-              <button
-                type="button"
-                class="btn small"
-                :disabled="busyId === product.id"
-                @click="restock(product)"
-              >
-                补货
-              </button>
               <button
                 type="button"
                 class="btn small"
@@ -327,5 +382,30 @@ onMounted(load)
         <button type="button" class="btn" :disabled="page >= totalPages" @click="go(page + 1)">下一页</button>
       </div>
     </template>
+
+    <!-- 补货弹窗 -->
+    <div v-if="restockTarget" class="modal-mask" @click.self="closeRestock">
+      <div class="modal" role="dialog" aria-modal="true">
+        <h3>补货 · {{ restockTarget.name }}</h3>
+        <p class="modal-sub">当前库存 <strong>{{ restockTarget.stock }}</strong> 件，补货后在现有库存上累加。</p>
+        <p v-if="restockError" class="alert">{{ restockError }}</p>
+        <label class="field-label" for="restock-qty">补货数量</label>
+        <div class="restock-row">
+          <button type="button" class="btn small" @click="bumpRestock(-10)">-10</button>
+          <button type="button" class="btn small" @click="bumpRestock(-1)">-1</button>
+          <input id="restock-qty" v-model.number="restockQty" type="number" min="1" max="100000" step="1" />
+          <button type="button" class="btn small" @click="bumpRestock(1)">+1</button>
+          <button type="button" class="btn small" @click="bumpRestock(10)">+10</button>
+          <button type="button" class="btn small" @click="bumpRestock(50)">+50</button>
+        </div>
+        <p class="hint">补货后库存将为 <strong>{{ Math.max(0, (Number(restockQty) || 0) + restockTarget.stock) }}</strong></p>
+        <div class="form-actions">
+          <button type="button" class="btn primary" :disabled="restocking" @click="submitRestock">
+            {{ restocking ? '补货中…' : '确认补货' }}
+          </button>
+          <button type="button" class="btn" :disabled="restocking" @click="closeRestock">取消</button>
+        </div>
+      </div>
+    </div>
   </main>
 </template>
