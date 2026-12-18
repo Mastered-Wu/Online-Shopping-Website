@@ -21,9 +21,10 @@ async function handleLogout() {
   <header class="topbar">
     <RouterLink :to="home" class="brand">在线购物网站</RouterLink>
     <nav class="nav">
-      <!-- 管理员：只有后台两个入口 -->
+      <!-- 管理员：后台三个入口 -->
       <template v-if="isAdmin">
         <RouterLink to="/admin/products" class="nav-strong">商品管理</RouterLink>
+        <RouterLink to="/admin/orders" class="nav-strong">订单管理</RouterLink>
         <RouterLink to="/admin/stats" class="nav-strong">销售统计</RouterLink>
       </template>
       <!-- 顾客 / 未登录：顾客侧功能 -->
